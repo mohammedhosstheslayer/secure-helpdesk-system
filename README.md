@@ -202,6 +202,7 @@ Test logs go to a temporary folder that is deleted afterwards, not to `logs/`.
 | `test_dashboard.py` | Status display, category filter, invalid filter values, ticket privacy | User and admin dashboards |
 | `test_logging.py` | One line per event, escaped input, safe error details, console fallback, separate test logs | `utils/logging_config.py`, 500 handler |
 | `test_database_setup.py` | New databases, upgrades that keep existing records, refusal of unknown databases, PostgreSQL driver | Migrations, `flask setup-db` |
+| `test_deployment_config.py` | Free Render service, external database, setup before Gunicorn, no committed database passwords | `render.yaml`, deployment guides |
 | `test_errors.py` | 404 page, 403 page, CSRF rejection (400), admin registration disabled | Error handlers, `CSRFProtect` |
 
 ---
@@ -279,16 +280,16 @@ Render can deploy directly from a Dockerfile.
 1. Push this repository to GitHub.
 2. Go to [render.com](https://render.com) → **New** → **Web Service**.
 3. Connect your GitHub repository.
-4. Set **Environment** to `Docker`.
+4. Set **Environment** to `Docker`, **Region** to **Frankfurt** and **Instance Type** to **Free**.
 5. Set **Port** to `8000`.
 6. Under **Environment Variables**, add:
    - `SECRET_KEY` — generate with `python -c "import secrets; print(secrets.token_hex(32))"`
    - `ADMIN_REGISTRATION_CODE` — a secret string you choose
-   - `DATABASE_URL` — use a PostgreSQL URL (Render provides managed PostgreSQL on the free tier); see note below
+   - `DATABASE_URL` — the direct connection string of the external [Neon](https://neon.com) PostgreSQL database in London, including `sslmode=require`. Enter it only in Render, never in a file
    - `SESSION_COOKIE_SECURE` — `true` (Render serves over HTTPS)
 7. Click **Deploy**.
 
-The container sets up the database before it starts serving requests, so no shell access is needed. See [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md) for the Blueprint method and the free plan's limits.
+The container sets up the database before it starts serving requests, so no shell access is needed. See [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md) for the recommended Blueprint method, how to copy the direct Neon connection string, backups and the free plans' limits.
 
 ### Important production settings
 
@@ -305,7 +306,7 @@ The container sets up the database before it starts serving requests, so no shel
 This app defaults to SQLite, which is fine for local development and single-instance Docker deployments with one or two Gunicorn workers. For production on Render or any platform with multiple workers or auto-scaling, switch to PostgreSQL:
 
 ```
-DATABASE_URL=postgresql://user:password@host:5432/dbname
+DATABASE_URL=postgresql://user:password@host:5432/dbname?sslmode=require
 ```
 
 Install the driver:
@@ -349,15 +350,12 @@ flask seed-demo-data
 
 Because Render's free tier does not provide shell access, run the command locally while pointing at the production database:
 
-1. Open the Render dashboard → **helpdesk-db** → **Connection** → copy the **External Database URL**.
-2. Add it to your local `.env` temporarily:
-   ```
-   DATABASE_URL=postgresql://...   # paste the external URL here
-   ```
-3. Run the seeder locally:
-   ```bash
+1. In the Neon Console, copy the project's direct connection string.
+2. In a terminal in the project folder, set it for that window only and run the command. For example, in Windows PowerShell:
+   ```powershell
+   $env:DATABASE_URL = Read-Host "Direct Neon connection string"
    flask seed-demo-data
    ```
-4. Remove or restore the `DATABASE_URL` line in `.env` when done.
+3. Save the generated passwords somewhere private, then close the window.
 
 > Never commit a production `DATABASE_URL` to version control.

@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 from flask_migrate import stamp, upgrade
-from sqlalchemy import delete, insert, text, update
+from sqlalchemy import delete, event, insert, text, update
 from sqlalchemy.exc import IntegrityError
 
 from app import create_app
@@ -54,6 +54,24 @@ def test_listener_leaves_other_databases_alone():
     other_connection = Mock()
     enable_sqlite_foreign_keys(other_connection, None)
     assert other_connection.mock_calls == []
+
+
+def test_request_succeeds_after_the_server_drops_an_idle_connection(file_db_app):
+    """Neon closes connections after a few idle minutes; the pool still holds them."""
+    opened = []
+    _db.engine.dispose()
+    event.listen(_db.engine, 'connect', lambda connection, _record: opened.append(connection))
+    # Without this, test mode re-raises errors instead of showing the 500 page.
+    file_db_app.config['PROPAGATE_EXCEPTIONS'] = False
+    client = file_db_app.test_client()
+    login = {'username': 'nobody', 'password': 'WrongPass1!'}
+
+    assert client.post('/login/user', data=login).status_code == 200
+    _db.session.remove()
+    assert len(opened) == 1
+    opened[0].close()
+    assert client.post('/login/user', data=login).status_code == 200
+    assert len(opened) == 2
 
 
 # ── Invalid references are rejected ────────────────────────────────────────────

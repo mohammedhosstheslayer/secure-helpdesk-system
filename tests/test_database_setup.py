@@ -366,3 +366,14 @@ def test_app_uses_the_installed_postgresql_driver(scheme):
     with create_app(PostgresConfig).app_context():
         assert db.engine.driver == 'psycopg2'
         assert db.engine.url.password == 'p'
+
+
+def test_neon_connection_settings_reach_the_driver_unchanged():
+    class NeonConfig(Config):
+        SQLALCHEMY_DATABASE_URI = database_url(
+            'postgresql://made_up:p%40ss@db.invalid/name?sslmode=require&channel_binding=require')
+
+    with create_app(NeonConfig).app_context():
+        _, settings = db.engine.dialect.create_connect_args(db.engine.url)
+    assert settings == {'host': 'db.invalid', 'dbname': 'name', 'user': 'made_up',
+                        'password': 'p@ss', 'sslmode': 'require', 'channel_binding': 'require'}

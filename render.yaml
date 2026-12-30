@@ -3,6 +3,8 @@ services:
     name: helpdesk-ticket-system
     runtime: python
     plan: free
+    # The nearest Render region to the Neon database in London (eu-west-2).
+    region: frankfurt
     buildCommand: pip install -r requirements.txt
     # Set up the database once, before any worker starts. This is not a
     # preDeployCommand because the free plan does not support one.
@@ -29,14 +31,7 @@ services:
       - key: FLASK_DEBUG
         value: "0"
 
-      # Injected automatically from the linked PostgreSQL database below.
+      # The private connection string for the external Neon PostgreSQL database.
+      # Set it in the Render dashboard, never in this file.
       - key: DATABASE_URL
-        fromDatabase:
-          name: helpdesk-db
-          property: connectionString
-
-databases:
-  - name: helpdesk-db
-    plan: free
-    databaseName: helpdesk
-    user: helpdesk_user
+        sync: false
