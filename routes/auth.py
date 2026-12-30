@@ -1,10 +1,20 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app
 from flask_login import login_user, logout_user, current_user, login_required
 from werkzeug.security import generate_password_hash, check_password_hash
+from sqlalchemy import func
 from models import User, db
 from forms import AdminLoginForm, UserLoginForm, AdminRegisterForm, UserRegisterForm
 
 auth_bp = Blueprint('auth', __name__)
+
+
+def _is_taken(column, value):
+    """Case-insensitive check across both roles.
+
+    The database lowercases both sides because SQLite and Python treat
+    accented letters differently.
+    """
+    return User.query.filter(func.lower(column) == func.lower(value)).first() is not None
 
 
 @auth_bp.route('/login/admin', methods=['GET', 'POST'])
@@ -51,10 +61,10 @@ def admin_register():
             )
             flash('Invalid registration code.', 'danger')
             return render_template('register_admin.html', form=form)
-        if User.query.filter_by(email=form.email.data).first():
+        if _is_taken(User.email, form.email.data):
             flash('Email already registered.', 'danger')
             return render_template('register_admin.html', form=form)
-        if User.query.filter_by(username=form.username.data).first():
+        if _is_taken(User.username, form.username.data):
             flash('Username already taken. Please choose another one.', 'danger')
             return render_template('register_admin.html', form=form)
         try:
@@ -109,10 +119,10 @@ def user_register():
         return redirect(url_for('main.dashboard'))
     form = UserRegisterForm()
     if form.validate_on_submit():
-        if User.query.filter_by(email=form.email.data).first():
+        if _is_taken(User.email, form.email.data):
             flash('Email already registered.', 'danger')
             return render_template('register_user.html', form=form)
-        if User.query.filter_by(username=form.username.data).first():
+        if _is_taken(User.username, form.username.data):
             flash('Username already taken. Please choose another one.', 'danger')
             return render_template('register_user.html', form=form)
         try:

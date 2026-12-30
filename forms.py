@@ -13,6 +13,11 @@ def find_category(submitted_id, categories):
     return next((c for c in categories if str(c.id) == submitted_id), None)
 
 
+def strip_whitespace(value):
+    """Field filter: runs before validation, so lengths ignore outer spaces."""
+    return value.strip() if value else value
+
+
 def strong_password(form, field):
     """Enforce complexity: upper, lower, digit, special character."""
     p = field.data or ''
@@ -40,8 +45,9 @@ class UserLoginForm(FlaskForm):
 
 
 class AdminRegisterForm(FlaskForm):
-    username          = StringField('Username', validators=[DataRequired(), Length(min=3, max=80)])
-    email             = StringField('Email',    validators=[DataRequired(), Email()])
+    username          = StringField('Username', filters=[strip_whitespace],
+                                    validators=[DataRequired(), Length(min=3, max=80)])
+    email             = StringField('Email', validators=[DataRequired(), Email(), Length(max=120)])
     password          = PasswordField('Password', validators=[
                             DataRequired(),
                             Length(min=8, message='Password must be at least 8 characters.'),
@@ -53,8 +59,9 @@ class AdminRegisterForm(FlaskForm):
 
 
 class UserRegisterForm(FlaskForm):
-    username = StringField('Username', validators=[DataRequired(), Length(min=3, max=80)])
-    email    = StringField('Email',    validators=[DataRequired(), Email()])
+    username = StringField('Username', filters=[strip_whitespace],
+                           validators=[DataRequired(), Length(min=3, max=80)])
+    email    = StringField('Email', validators=[DataRequired(), Email(), Length(max=120)])
     password = PasswordField('Password', validators=[
                    DataRequired(),
                    Length(min=8, message='Password must be at least 8 characters.'),
@@ -63,8 +70,9 @@ class UserRegisterForm(FlaskForm):
 
 
 class TicketForm(FlaskForm):
-    title       = StringField('Title', validators=[DataRequired(), Length(min=3, max=100)])
-    description = TextAreaField('Description', validators=[
+    title       = StringField('Title', filters=[strip_whitespace],
+                              validators=[DataRequired(), Length(min=3, max=100)])
+    description = TextAreaField('Description', filters=[strip_whitespace], validators=[
                       DataRequired(),
                       Length(min=10, message='Description must be at least 10 characters.')
                   ])

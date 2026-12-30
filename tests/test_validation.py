@@ -1,7 +1,7 @@
 """Input validation tests: email, password strength, field lengths, status, category."""
 import pytest
 
-from models import db as _db, Ticket
+from models import db as _db, Ticket, User
 
 
 # ── Registration: email ────────────────────────────────────────────────────────
@@ -15,6 +15,22 @@ def test_register_invalid_email(client):
     assert response.status_code == 200
     assert b'User Register' in response.data or b'Invalid email' in response.data
     assert b'Registration successful' not in response.data
+
+
+@pytest.mark.parametrize('role', ['user', 'admin'])
+@pytest.mark.parametrize('length, accepted', [(120, True), (121, False)])
+def test_register_email_length_limit(client, role, length, accepted):
+    domain = '@' + 'b' * 60 + '.example.com'
+    email = 'a' * (length - len(domain)) + domain
+    assert len(email) == length
+    response = client.post(f'/register/{role}', data={
+        'username': 'longemail',
+        'email': email,
+        'password': 'StrongPass1!',
+        'registration_code': 'test-admin-code',
+    }, follow_redirects=True)
+    assert (User.query.filter_by(email=email).count() == 1) is accepted
+    assert (b'cannot be longer than 120 characters' in response.data) is not accepted
 
 
 # ── Registration: password strength ───────────────────────────────────────────
@@ -79,6 +95,43 @@ def test_ticket_description_too_short(user_client, category_id):
         'category_id': category_id,
     }, follow_redirects=True)
     assert b'Ticket created successfully' not in response.data
+
+
+# ── Ticket creation: lengths are measured after trimming ───────────────────────
+
+@pytest.fixture(params=['user', 'admin'])
+def create_ticket(request, category_id):
+    """Submit the creation form as each role and return the response."""
+    client = request.getfixturevalue(f'{request.param}_client')
+
+    def submit(title='Valid Title', description='A valid description.'):
+        return client.post(f'/{request.param}/create_ticket', data={
+            'title': title,
+            'description': description,
+            'status': 'Open',
+            'category_id': category_id,
+        }, follow_redirects=True)
+    return submit
+
+
+@pytest.mark.parametrize('title', ['a    ', '    ab', '     ', 'T' * 101])
+def test_ticket_title_invalid_after_trimming(create_ticket, title):
+    create_ticket(title=title)
+    assert Ticket.query.count() == 0
+
+
+@pytest.mark.parametrize('description', ['x' + ' ' * 12, ' ' * 12, '  Too short  '])
+def test_ticket_description_invalid_after_trimming(create_ticket, description):
+    create_ticket(description=description)
+    assert Ticket.query.count() == 0
+
+
+@pytest.mark.parametrize('title', ['Printer', 'Abc', 'T' * 100])
+def test_ticket_text_is_stored_trimmed(create_ticket, title):
+    create_ticket(title=f'  {title}  ', description='\n First line.\n  Second line. \n')
+    ticket = Ticket.query.one()
+    assert ticket.title == title
+    assert ticket.description == 'First line.\n  Second line.'
 
 
 # ── Admin: status whitelist ────────────────────────────────────────────────────
