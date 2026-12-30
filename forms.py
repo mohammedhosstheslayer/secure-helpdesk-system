@@ -1,10 +1,10 @@
 import re
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, TextAreaField, SelectField
+from wtforms import StringField, PasswordField, TextAreaField, SelectChoice, SelectField
 from wtforms.validators import DataRequired, Email, Length, ValidationError
 
-VALID_STATUSES = [('Open', 'Open'), ('In Progress', 'In Progress'), ('Closed', 'Closed')]
-VALID_STATUS_VALUES = frozenset(v for v, _ in VALID_STATUSES)
+VALID_STATUSES = [SelectChoice('Open'), SelectChoice('In Progress'), SelectChoice('Closed')]
+VALID_STATUS_VALUES = frozenset(c.value for c in VALID_STATUSES)
 
 
 def find_category(submitted_id, categories):

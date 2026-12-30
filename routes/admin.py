@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app
 from flask_login import current_user, login_required
+from wtforms import SelectChoice
 from models import Ticket, Comment, Category, User, db
 from forms import TicketForm, CommentForm, VALID_STATUS_VALUES, find_category
 from utils.security import admin_required
@@ -180,7 +181,7 @@ def admin_dashboard():
 def admin_create_ticket():
     categories = Category.query.all()
     form = TicketForm()
-    form.category_id.choices = [(c.id, c.name) for c in categories]
+    form.category_id.choices = [SelectChoice(c.id, c.name) for c in categories]
 
     if form.validate_on_submit():
         try:

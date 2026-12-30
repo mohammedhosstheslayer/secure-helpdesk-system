@@ -104,7 +104,8 @@ def create_ticket(request, category_id):
     """Submit the creation form as each role and return the response."""
     client = request.getfixturevalue(f'{request.param}_client')
 
-    def submit(title='Valid Title', description='A valid description.'):
+    def submit(title='Valid Title', description='A valid description.',
+               category_id=category_id):
         return client.post(f'/{request.param}/create_ticket', data={
             'title': title,
             'description': description,
@@ -132,6 +133,32 @@ def test_ticket_text_is_stored_trimmed(create_ticket, title):
     ticket = Ticket.query.one()
     assert ticket.title == title
     assert ticket.description == 'First line.\n  Second line.'
+
+
+# ── Ticket creation: category and status must be listed choices ────────────────
+
+@pytest.mark.parametrize('category_value, message', [
+    ('9999', b'Not a valid choice'),
+    ('0', b'Not a valid choice'),
+    ('-1', b'Not a valid choice'),
+    ('abc', b'could not coerce'),
+    ('', b'could not coerce'),
+])
+def test_create_ticket_invalid_category_rejected(create_ticket, category_value, message):
+    response = create_ticket(category_id=category_value)
+    assert message in response.data
+    assert Ticket.query.count() == 0
+
+
+@pytest.mark.parametrize('status', ['Hacked', 'open', ''])
+def test_admin_create_ticket_invalid_status_rejected(admin_client, category_id, status):
+    admin_client.post('/admin/create_ticket', data={
+        'title': 'Valid Title',
+        'description': 'A valid description.',
+        'status': status,
+        'category_id': category_id,
+    }, follow_redirects=True)
+    assert Ticket.query.count() == 0
 
 
 # ── Admin: status whitelist ────────────────────────────────────────────────────
