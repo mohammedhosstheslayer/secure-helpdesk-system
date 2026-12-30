@@ -1,4 +1,6 @@
 import pytest
+from flask import g
+from flask.testing import FlaskClient
 from sqlalchemy.pool import StaticPool
 from werkzeug.security import generate_password_hash
 
@@ -25,11 +27,25 @@ class CSRFConfig(TestingConfig):
     WTF_CSRF_ENABLED = True
 
 
+class SessionClient(FlaskClient):
+    """Identifies the user from this client's own session cookie on every request.
+
+    Flask-Login caches the current user on `g`. The app fixture keeps one
+    application context open for the whole test, so without this the cached user
+    would carry over to later requests, including those from other clients.
+    """
+
+    def open(self, *args, **kwargs):
+        g.pop('_login_user', None)
+        return super().open(*args, **kwargs)
+
+
 # ── App / client ───────────────────────────────────────────────────────────────
 
 @pytest.fixture()
 def app():
     application = create_app(TestingConfig)
+    application.test_client_class = SessionClient
     with application.app_context():
         # create_app() already called db.create_all() and seeded default categories.
         yield application
@@ -150,3 +166,26 @@ def admin_client(client, admin_id):
     )
     assert b'Admin Dashboard' in r.data, 'admin_client login fixture failed'
     return client
+
+
+@pytest.fixture()
+def log_in(app):
+    """Return a function that logs in through a new, independent client."""
+    def _log_in(role, username, password):
+        new_client = app.test_client()
+        r = new_client.post(f'/login/{role}', data={
+            'username': username, 'password': password})
+        assert r.location == f'/{role}/dashboard', f'log_in failed for {username}'
+        return new_client
+    return _log_in
+
+
+@pytest.fixture(params=['user', 'admin'])
+def role(request):
+    return request.param
+
+
+@pytest.fixture()
+def role_client(request, role):
+    """A logged-in client for each role in turn."""
+    return request.getfixturevalue(f'{role}_client')

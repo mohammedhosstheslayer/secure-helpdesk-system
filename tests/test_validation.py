@@ -1,7 +1,7 @@
 """Input validation tests: email, password strength, field lengths, status, category."""
 import pytest
 
-from models import db as _db, Ticket, User
+from models import db as _db, Comment, Ticket, User
 
 
 # ── Registration: email ────────────────────────────────────────────────────────
@@ -213,6 +213,107 @@ def test_user_update_invalid_category_rejected(user_client, ticket_id, category_
 def test_admin_update_invalid_category_rejected(admin_client, ticket_id, category_value):
     _assert_invalid_category_rejected(
         admin_client, '/admin/dashboard', ticket_id, category_value)
+
+
+# ── Ticket update: lengths, status and empty requests ──────────────────────────
+
+def _submit(client, role, **data):
+    """Post to the role's dashboard, then end the database session.
+
+    The app ends its session after every request. The test's open application
+    context prevents that, so it is done here to compare saved data only.
+    """
+    response = client.post(f'/{role}/dashboard', data=data, follow_redirects=True)
+    assert response.status_code == 200
+    _db.session.remove()
+    return response
+
+
+SHORT_TITLE = b'Title must be between 3 and 100 characters.'
+SHORT_DESCRIPTION = b'Description must be at least 10 characters.'
+
+
+@pytest.mark.parametrize('fields, message', [
+    ({'title': 'ab'}, SHORT_TITLE),
+    ({'title': 'T' * 101}, SHORT_TITLE),
+    ({'description': 'x' * 9}, SHORT_DESCRIPTION),
+    ({'title': 'ab', 'description': 'A valid description.'}, SHORT_TITLE),
+    ({'title': 'Valid Title', 'description': 'x' * 9}, SHORT_DESCRIPTION),
+    ({'title': 'Valid Title', 'description': 'A valid description.', 'category_id': '9999'},
+     b'Please select a valid category.'),
+    ({}, b'No fields were provided to update.'),
+    ({'title': '   ', 'description': '   '}, b'No fields were provided to update.'),
+])
+def test_rejected_update_changes_nothing(role_client, role, ticket_id, fields, message):
+    before = _ticket_fields(ticket_id)
+    response = _submit(role_client, role, action='update', ticket_id=ticket_id, **fields)
+    assert message in response.data
+    assert b'Ticket updated successfully' not in response.data
+    assert _ticket_fields(ticket_id) == before
+
+
+@pytest.mark.parametrize('fields', [
+    {'title': 'Abc'}, {'title': 'T' * 100}, {'description': 'x' * 10}])
+def test_update_accepts_boundary_lengths(role_client, role, ticket_id, fields):
+    response = _submit(role_client, role, action='update', ticket_id=ticket_id, **fields)
+    assert b'Ticket updated successfully' in response.data
+    ticket = _db.session.get(Ticket, ticket_id)
+    assert {name: getattr(ticket, name) for name in fields} == fields
+
+
+def test_admin_invalid_status_blocks_other_valid_changes(admin_client, ticket_id):
+    before = _ticket_fields(ticket_id)
+    response = _submit(admin_client, 'admin', action='update', ticket_id=ticket_id,
+                       title='Valid Title', description='A valid description.', status='Hacked')
+    assert b'Invalid status value' in response.data
+    assert _ticket_fields(ticket_id) == before
+
+
+def test_user_submitting_only_a_status_changes_nothing(user_client, ticket_id):
+    before = _ticket_fields(ticket_id)
+    response = _submit(user_client, 'user', action='update', ticket_id=ticket_id,
+                       status='Closed')
+    assert b'No fields were provided to update.' in response.data
+    assert _ticket_fields(ticket_id) == before
+
+
+# ── Comments ───────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize('content', ['', '   ', 'x' * 1001])
+def test_invalid_comment_rejected(role_client, role, ticket_id, content):
+    response = _submit(role_client, role, action='add_comment', ticket_id=ticket_id,
+                       content=content)
+    assert b'Comment must be between 1 and 1000 characters.' in response.data
+    assert Comment.query.count() == 0
+
+
+@pytest.mark.parametrize('content', ['x', 'x' * 1000])
+def test_comment_accepts_boundary_lengths(role_client, role, ticket_id, content):
+    author_id = User.query.filter_by(role=role.title()).one().id
+    response = _submit(role_client, role, action='add_comment', ticket_id=ticket_id,
+                       content=content)
+    assert b'Comment added successfully' in response.data
+    comment = Comment.query.one()
+    assert (comment.content, comment.ticket_id, comment.user_id) == (
+        content, ticket_id, author_id)
+
+
+@pytest.mark.parametrize('target, message', [
+    ({'ticket_id': '9999'}, b'Ticket not found'),
+    ({'ticket_id': 'abc'}, b'Ticket ID is missing.'),
+    ({}, b'Ticket ID is missing.'),
+])
+def test_comment_on_missing_ticket_rejected(role_client, role, target, message):
+    response = _submit(role_client, role, action='add_comment', content='A comment', **target)
+    assert message in response.data
+    assert Comment.query.count() == 0
+
+
+@pytest.mark.parametrize('action', ['update', 'delete'])
+def test_changing_missing_ticket_returns_404(role_client, role, action):
+    response = role_client.post(f'/{role}/dashboard', data={
+        'action': action, 'ticket_id': '9999', 'title': 'Valid Title'})
+    assert response.status_code == 404
 
 
 def test_ownership_checked_before_category(user_client, other_ticket_id):
