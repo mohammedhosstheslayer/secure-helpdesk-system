@@ -9,8 +9,10 @@ from unittest.mock import patch
 
 import pytest
 from sqlalchemy import select
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
+from app import create_app
+from config import Config
 from models import db as _db, Comment, Ticket, User
 
 SAFE_MESSAGE = b'An unexpected error occurred. Please try again.'
@@ -18,10 +20,12 @@ INTERNAL_DETAIL = 'internal-detail-disk-failure'
 
 
 @contextmanager
-def failing_commit():
+def failing_commit(error=None):
+    error = error or OperationalError('SELECT internal_sql', {}, Exception(INTERNAL_DETAIL))
+
     def fail():
         _db.session.flush()
-        raise OperationalError('SELECT internal_sql', {}, Exception(INTERNAL_DETAIL))
+        raise error
 
     with patch.object(_db.session, 'commit', side_effect=fail) as commit:
         yield
@@ -39,6 +43,7 @@ def _snapshot():
 
 
 def _assert_handled(response, before, caplog):
+    """Check the response and stored data, and return the one logged error."""
     assert response.status_code == 200
     assert SAFE_MESSAGE in response.data
     assert b'successful' not in response.data
@@ -50,7 +55,7 @@ def _assert_handled(response, before, caplog):
     errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert len(errors) == 1
     assert errors[0].getMessage().startswith('[DB]')
-    assert INTERNAL_DETAIL in str(errors[0].exc_info[1])
+    return errors[0]
 
 
 # ── Tickets ────────────────────────────────────────────────────────────────────
@@ -86,7 +91,8 @@ def test_ticket_operation_failure_is_rolled_back(
 
     with failing_commit():
         response = role_client.post(url, data=data, follow_redirects=True)
-    _assert_handled(response, before, caplog)
+    logged = _assert_handled(response, before, caplog)
+    assert INTERNAL_DETAIL in str(logged.exc_info[1])
 
     # The same request then succeeds, so the failure left the session usable.
     response = role_client.post(url, data=data, follow_redirects=True)
@@ -112,35 +118,88 @@ REGISTRATION = {
 }
 
 
+def _assert_log_is_safe(caplog):
+    """caplog.text is the formatted output, so it includes any traceback."""
+    assert '[DB]' in caplog.text
+    for value in (REGISTRATION['email'], REGISTRATION['password'], 'scrypt:',
+                  '[parameters:', INTERNAL_DETAIL):
+        # The value is left out of the failure output on purpose.
+        assert (value in caplog.text) is False, 'sensitive value found in the log'
+
+
 def test_registration_failure_is_rolled_back(client, role, caplog):
     before = _snapshot()
     with failing_commit():
         response = client.post(f'/register/{role}', data=REGISTRATION)
-    _assert_handled(response, before, caplog)
+    logged = _assert_handled(response, before, caplog)
+    assert 'type=OperationalError/Exception' in logged.getMessage()
     assert REGISTRATION['password'].encode() not in response.data
-    assert REGISTRATION['password'] not in caplog.text
+    _assert_log_is_safe(caplog)
 
     client.post(f'/register/{role}', data=REGISTRATION)
     assert User.query.one().role == role.title()
 
 
-@pytest.fixture()
-def lost_registration_race(client, role, user_id, caplog):
+def _lose_registration_race(client, role):
     """Another request takes the username after the duplicate check has passed,
-    so the database's own unique constraint rejects the new account."""
+    so the database's own unique constraint rejects the new account.
+
+    Not a fixture, because caplog.text leaves out anything logged during setup.
+    """
     with patch('routes.auth._is_taken', return_value=False):
         return client.post(f'/register/{role}', data={**REGISTRATION, 'username': 'testuser'})
 
 
-def test_unique_constraint_backs_up_the_duplicate_check(lost_registration_race, user_id):
-    assert SAFE_MESSAGE in lost_registration_race.data
-    assert b'UNIQUE constraint' not in lost_registration_race.data
+def test_unique_constraint_backs_up_the_duplicate_check(client, role, user_id):
+    response = _lose_registration_race(client, role)
+    assert SAFE_MESSAGE in response.data
+    assert b'UNIQUE constraint' not in response.data
     assert [u.id for u in User.query.all()] == [user_id]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'Known defect: SQLAlchemy adds the statement parameters, including the '
-    'password hash, to the logged exception'))
-def test_registration_failure_does_not_log_password_hash(lost_registration_race, caplog):
-    assert '[DB]' in caplog.text
-    assert 'scrypt:' not in caplog.text
+def test_registration_failure_does_not_log_password_hash(client, role, user_id, caplog):
+    _lose_registration_race(client, role)
+    _assert_log_is_safe(caplog)
+    # Enough detail remains to diagnose the problem.
+    assert f'{role.title()} registration DB error: user=testuser' in caplog.text
+    assert 'type=IntegrityError/IntegrityError code=SQLITE_CONSTRAINT_UNIQUE' in caplog.text
+    assert 'routes' in caplog.text and 'db.session.commit()' in caplog.text
+
+
+def test_values_quoted_by_the_database_driver_are_not_logged(client, role, caplog):
+    """PostgreSQL quotes values in its own messages, which hide_parameters cannot remove."""
+    class DriverError(Exception):
+        pgcode = '23505'
+
+    error = IntegrityError('INSERT', {}, DriverError(
+        f"DETAIL: Key (email)=({REGISTRATION['email']}) already exists. "
+        'Failing row contains (scrypt:synthetic-hash).'), hide_parameters=True)
+    with failing_commit(error):
+        response = client.post(f'/register/{role}', data=REGISTRATION)
+    assert SAFE_MESSAGE in response.data
+    assert User.query.count() == 0
+    _assert_log_is_safe(caplog)
+    assert 'type=IntegrityError/DriverError code=23505' in caplog.text
+
+
+# ── SQL parameters are hidden on every engine ──────────────────────────────────
+
+class DefaultOptionsConfig(Config):
+    """The real configuration, with only the database location replaced."""
+    SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
+
+
+class CustomOptionsConfig(DefaultOptionsConfig):
+    SQLALCHEMY_ENGINE_OPTIONS = {'connect_args': {'check_same_thread': False}}
+
+
+@pytest.mark.parametrize('config', [DefaultOptionsConfig, CustomOptionsConfig])
+def test_sql_parameters_are_hidden(config):
+    with create_app(config).app_context():
+        _db.session.add(Ticket(title='private-title', description='private-text',
+                               user_id=9999, category_id=9999))
+        with pytest.raises(IntegrityError) as caught:
+            _db.session.commit()
+        _db.session.rollback()
+    assert 'private-' not in str(caught.value)
+    assert 'hide_parameters=True' in str(caught.value)

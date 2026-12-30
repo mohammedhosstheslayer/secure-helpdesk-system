@@ -1,6 +1,24 @@
 import logging
 import os
+import traceback
 from logging.handlers import RotatingFileHandler
+
+
+def describe_error(error):
+    """Describe an exception for the log without including its message.
+
+    Database drivers can quote submitted values in their messages, so this gives
+    only the exception types, the driver's error code and the call stack.
+    """
+    names = [type(error).__name__]
+    driver_error = getattr(error, 'orig', None)
+    if driver_error is not None:
+        names.append(type(driver_error).__name__)
+    code = (getattr(driver_error, 'pgcode', None)
+            or getattr(driver_error, 'sqlite_errorname', None)
+            or 'none')
+    stack = ''.join(traceback.format_tb(error.__traceback__))
+    return f"type={'/'.join(names)} code={code}\n{stack}"
 
 
 def configure_logging(application):

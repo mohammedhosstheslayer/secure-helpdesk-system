@@ -4,6 +4,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy import func
 from models import User, db
 from forms import AdminLoginForm, UserLoginForm, AdminRegisterForm, UserRegisterForm
+from utils.logging_config import describe_error
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -82,11 +83,11 @@ def admin_register():
             )
             flash('Admin registration successful. Please login.', 'success')
             return redirect(url_for('auth.admin_login'))
-        except Exception:
+        except Exception as error:
             db.session.rollback()
             current_app.logger.error(
-                '[DB] Admin registration DB error: user=%s',
-                form.username.data, exc_info=True
+                '[DB] Admin registration DB error: user=%s %s',
+                form.username.data, describe_error(error)
             )
             flash('An unexpected error occurred. Please try again.', 'danger')
     return render_template('register_admin.html', form=form)
@@ -140,11 +141,11 @@ def user_register():
             )
             flash('User registration successful. Please login.', 'success')
             return redirect(url_for('auth.user_login'))
-        except Exception:
+        except Exception as error:
             db.session.rollback()
             current_app.logger.error(
-                '[DB] User registration DB error: user=%s',
-                form.username.data, exc_info=True
+                '[DB] User registration DB error: user=%s %s',
+                form.username.data, describe_error(error)
             )
             flash('An unexpected error occurred. Please try again.', 'danger')
     return render_template('register_user.html', form=form)

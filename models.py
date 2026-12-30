@@ -7,7 +7,9 @@ from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import relationship
 
-db = SQLAlchemy()
+# Keeps submitted values out of SQLAlchemy's error text. Set here rather than in
+# Config because a config's SQLALCHEMY_ENGINE_OPTIONS are merged over these.
+db = SQLAlchemy(engine_options={'hide_parameters': True})
 
 
 @event.listens_for(Engine, 'connect')
