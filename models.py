@@ -1,9 +1,23 @@
+import sqlite3
+
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from datetime import datetime
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import relationship
 
 db = SQLAlchemy()
+
+
+@event.listens_for(Engine, 'connect')
+def enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
+    """SQLite leaves foreign keys unenforced unless each connection opts in."""
+    if isinstance(dbapi_connection, sqlite3.Connection):
+        cursor = dbapi_connection.cursor()
+        cursor.execute('PRAGMA foreign_keys=ON')
+        cursor.close()
+
 
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
