@@ -1,6 +1,24 @@
 """Startup initialisation tests: schema creation, category seeding, and demo data."""
-from models import Category, User, Ticket, Comment
+from unittest.mock import Mock
+
+from sqlalchemy import text
+
+import app as app_module
+from models import Category, User, Ticket, Comment, db
 from app import DEFAULT_CATEGORIES, _seed_default_categories
+
+
+def test_app_created_on_import_uses_only_test_settings():
+    """Importing app.py must not read .env or open the developer's database."""
+    assert isinstance(app_module.load_dotenv, Mock)
+    imported = app_module.app
+    assert imported.config['SECRET_KEY'] == 'import-time-test-key'
+    assert imported.config['ADMIN_REGISTRATION_CODE'] == 'import-time-test-code'
+    with imported.app_context():
+        # SQLite reports an empty file name for a database held in memory.
+        databases = db.session.execute(text('PRAGMA database_list')).all()
+        assert [d.file for d in databases if d.name == 'main'] == ['']
+        assert Category.query.count() == len(DEFAULT_CATEGORIES)
 
 
 def test_default_categories_seeded(app):

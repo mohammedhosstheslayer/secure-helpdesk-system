@@ -28,8 +28,8 @@ def create_ticket(actor, title, description, category_id, status='Open'):
     with _transaction(actor, 'creating ticket'):
         db.session.add(ticket)
     current_app.logger.info(
-        '[TICKET] %s created ticket: ticket_id=%d title=%r %s=%s',
-        actor.role, ticket.id, ticket.title, actor.role.lower(), actor.username)
+        '[TICKET] %s created ticket: ticket_id=%d %s=%s',
+        actor.role, ticket.id, actor.role.lower(), actor.username)
     return ticket
 
 

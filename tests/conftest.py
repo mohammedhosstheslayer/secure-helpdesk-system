@@ -1,10 +1,28 @@
+import logging
+import os
+import tempfile
+from unittest.mock import patch
+
 import pytest
 from flask import g
 from flask.testing import FlaskClient
 from sqlalchemy.pool import StaticPool
 from werkzeug.security import generate_password_hash
 
-from app import create_app
+# Importing app creates an application, which starts logging and writes to its
+# database, so test settings have to replace the developer's own ones first.
+_log_dir = tempfile.TemporaryDirectory(prefix='helpdesk-test-logs-')
+os.environ.update({
+    'LOG_DIR': _log_dir.name,
+    'DATABASE_URL': 'sqlite:///:memory:',
+    'SECRET_KEY': 'import-time-test-key',
+    'ADMIN_REGISTRATION_CODE': 'import-time-test-code',
+})
+
+# Keep app.py from reading .env. The PYTHON_DOTENV_DISABLED setting is not used
+# because requirements.txt also allows older python-dotenv versions.
+with patch('dotenv.load_dotenv'):
+    from app import create_app
 from config import Config
 from models import db as _db, User, Category, Ticket
 
@@ -23,6 +41,13 @@ class TestingConfig(Config):
     ADMIN_REGISTRATION_CODE = 'test-admin-code'
 
 
+def pytest_unconfigure():
+    # Windows cannot delete the log file while it is open.
+    for handler in logging.getLogger('app').handlers:
+        handler.close()
+    _log_dir.cleanup()
+
+
 class CSRFConfig(TestingConfig):
     WTF_CSRF_ENABLED = True
 
@@ -38,6 +63,15 @@ class SessionClient(FlaskClient):
     def open(self, *args, **kwargs):
         g.pop('_login_user', None)
         return super().open(*args, **kwargs)
+
+
+@pytest.fixture(autouse=True)
+def capture_app_logs(caplog):
+    """Connect caplog directly, because the app's logger does not pass records on."""
+    logger = logging.getLogger('app')
+    logger.addHandler(caplog.handler)
+    yield
+    logger.removeHandler(caplog.handler)
 
 
 # ── App / client ───────────────────────────────────────────────────────────────

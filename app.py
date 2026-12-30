@@ -121,9 +121,11 @@ def create_app(config_class=Config):
     @app.errorhandler(500)
     def server_error(e):
         db.session.rollback()
+        # Flask has already logged the error itself, with its call stack.
+        error = getattr(e, 'original_exception', None) or e
         app.logger.error(
-            '[HTTP] 500 Internal Server Error: url=%s error=%s',
-            request.url, str(e), exc_info=True
+            '[HTTP] 500 Internal Server Error: method=%s endpoint=%s type=%s',
+            request.method, request.endpoint, type(error).__name__
         )
         return render_template('errors/500.html'), 500
 

@@ -12,7 +12,7 @@ A web-based support ticket management system built with Flask. Users can create 
 - **Status workflow** — Open → In Progress → Closed (admin-controlled)
 - **CSRF protection** — every form is protected by Flask-WTF globally
 - **Input validation** — server-side validation on all forms with inline error messages
-- **Structured logging** — rotating log files with security-event tagging
+- **Structured logging** — console and rotating file logs with security-event tagging; control characters are escaped and exception messages are left out
 - **Custom error pages** — Bootstrap-styled 400 / 403 / 404 / 500 pages
 - **Modular structure** — Flask Blueprints for auth, admin, user, and main routes
 - **Automated tests** — 40 pytest tests covering auth, access control, CRUD, validation, and security
@@ -145,13 +145,24 @@ Copy `.env.example` to `.env` and fill in the values. Never commit `.env` to ver
 | `DATABASE_URL` | No | `sqlite:///support.db` | SQLAlchemy connection string. Use a PostgreSQL URL in production |
 | `ADMIN_REGISTRATION_CODE` | Recommended | *(empty — disabled)* | Secret code required to register an admin account. Leave empty to block admin self-registration entirely |
 | `SESSION_COOKIE_SECURE` | Prod only | `false` | Set to `true` when serving over HTTPS to prevent session cookies being sent over plain HTTP |
+| `LOG_DIR` | No | `logs/` in the project folder | Folder for `helpdesk.log`. See [Logging](#logging) |
 | `FLASK_DEBUG` | No | `0` | Set to `1` for Werkzeug debugger in development. **Never set to 1 in production** |
+
+---
+
+## Logging
+
+Every event is written on one line to the console and to `helpdesk.log` in `LOG_DIR`. The file is replaced at 1 MB and five older files are kept. If the file cannot be opened, the app logs a warning and continues with the console only.
+
+- **Errors** are recorded by type, database error code, file, line and function. Exception messages and source code are left out because they can contain private data. To see the full message, reproduce the problem locally with made-up data and `FLASK_DEBUG=1`.
+- **Security events** include usernames and IP addresses, so restrict access to the logs.
+- **Deployed apps should use the console output as the main log** (`docker logs`, or the host's log viewer). Python's rotating log files are not safe when several processes share them, and the Docker image runs two Gunicorn workers, so entries can be lost from `helpdesk.log`. Files inside a container can also disappear when it is replaced.
 
 ---
 
 ## Running Tests
 
-Tests use an isolated in-memory SQLite database and never touch your `.env` file or production database.
+Tests use temporary SQLite databases and made-up credentials, set before the app is imported. They do not read your `.env` file or open the database it points to.
 
 ```bash
 # Run all 40 tests
@@ -167,6 +178,8 @@ pytest --cov=. --cov-report=term-missing
 pytest tests/test_auth.py -v
 ```
 
+Test logs go to a temporary folder that is deleted afterwards, not to `logs/`.
+
 ### What is tested
 
 | File | Tests | Coverage |
@@ -175,6 +188,7 @@ pytest tests/test_auth.py -v
 | `test_access.py` | Unauthenticated redirects, role blocks (403), cross-user ticket attacks | `@admin_required`, `@user_required`, ownership checks |
 | `test_tickets.py` | Create, update, delete, comment for both roles; status-change ignored for users | CRUD routes, DB writes |
 | `test_validation.py` | Invalid email, weak passwords (4 variants), short title/description, invalid status | WTForms validators, server-side whitelist |
+| `test_logging.py` | One line per event, escaped input, safe error details, console fallback, separate test logs | `utils/logging_config.py`, 500 handler |
 | `test_errors.py` | 404 page, 403 page, CSRF rejection (400), admin registration disabled | Error handlers, `CSRFProtect` |
 
 ---

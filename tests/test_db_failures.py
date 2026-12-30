@@ -4,6 +4,7 @@ Failures are injected into db.session.commit() after the pending SQL has been
 sent, so the data is only safe if the application really rolls back.
 """
 import logging
+import re
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -179,7 +180,8 @@ def test_registration_failure_does_not_log_password_hash(client, role, user_id, 
     # Enough detail remains to diagnose the problem.
     assert f'{role.title()} registration DB error: user=testuser' in caplog.text
     assert 'type=IntegrityError/IntegrityError code=SQLITE_CONSTRAINT_UNIQUE' in caplog.text
-    assert 'routes' in caplog.text and 'db.session.commit()' in caplog.text
+    assert re.search(rf'routes/auth\.py:\d+ in {role}_register\b', caplog.text)
+    assert 'db.session.commit()' not in caplog.text
 
 
 def test_values_quoted_by_the_database_driver_are_not_logged(client, role, caplog):

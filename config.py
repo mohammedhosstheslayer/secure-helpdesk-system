@@ -7,6 +7,10 @@ class Config:
     SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', 'sqlite:///support.db')
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
+    # Folder for helpdesk.log. Events always go to the console as well.
+    LOG_DIR = os.environ.get('LOG_DIR') or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), 'logs')
+
     # Session hardening
     SESSION_COOKIE_HTTPONLY = True          # JS cannot read the session cookie
     SESSION_COOKIE_SAMESITE = 'Lax'        # CSRF mitigation for cross-site requests
