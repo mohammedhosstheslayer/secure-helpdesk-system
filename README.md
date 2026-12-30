@@ -48,6 +48,7 @@ ticket-main/
 │   ├── admin.py            # Admin dashboard and ticket management
 │   └── user.py             # User dashboard and ticket management
 ├── utils/
+│   ├── db_setup.py         # Database creation and upgrades (flask setup-db)
 │   ├── logging_config.py   # Rotating file + console logging setup
 │   └── security.py         # @admin_required / @user_required decorators
 ├── templates/              # Jinja2 HTML templates (Bootstrap 5)
@@ -114,25 +115,34 @@ cp .env.example .env
 
 Edit `.env` and set a strong `SECRET_KEY` and an `ADMIN_REGISTRATION_CODE`. See the [Environment Variables](#environment-variables) section below.
 
-### 5. Initialise the database
+### 5. Set up the database
 
 ```bash
-flask db upgrade
+flask setup-db
 ```
 
-### 6. Seed categories (first run only)
+This creates the tables and adds the default categories. Starting the app no longer does either. The command is safe to run again.
 
-```bash
-python init_categories.py
-```
-
-### 7. Start the development server
+### 6. Start the development server
 
 ```bash
 python app.py
 ```
 
 The app is now running at `http://127.0.0.1:5000`.
+
+---
+
+## Upgrading an Existing Database
+
+1. Stop the app.
+2. Back up the database. For SQLite, copy the file (by default `instance/support.db`). For PostgreSQL, use `pg_dump`.
+3. Run `flask setup-db`. If the tables need changing, it stops and asks you to confirm the backup by running `flask setup-db --backed-up`.
+4. Start the app and check that existing users can log in and see their tickets and comments.
+
+Setup recognises databases made by earlier versions of this app. If the tables do not match a known version, it reports the differences and changes nothing.
+
+> Run only one copy of `flask setup-db` at a time. Do not use `flask db downgrade` on real data: going back more than one version removes a column.
 
 ---
 
@@ -143,7 +153,7 @@ Copy `.env.example` to `.env` and fill in the values. Never commit `.env` to ver
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `SECRET_KEY` | **Yes** | `change-me-before-deploying` | Flask session signing key. Use a long random string (e.g. `python -c "import secrets; print(secrets.token_hex(32))"`) |
-| `DATABASE_URL` | No | `sqlite:///support.db` | SQLAlchemy connection string. Use a PostgreSQL URL in production |
+| `DATABASE_URL` | No | `sqlite:///support.db` | SQLAlchemy connection string. Use a PostgreSQL URL in production; `postgres://` and `postgresql://` both work |
 | `ADMIN_REGISTRATION_CODE` | Recommended | *(empty — disabled)* | Secret code required to register an admin account. Leave empty to block admin self-registration entirely |
 | `SESSION_COOKIE_SECURE` | Prod only | `false` | Set to `true` when serving over HTTPS to prevent session cookies being sent over plain HTTP |
 | `LOG_DIR` | No | `logs/` in the project folder | Folder for `helpdesk.log`. See [Logging](#logging) |
@@ -191,6 +201,7 @@ Test logs go to a temporary folder that is deleted afterwards, not to `logs/`.
 | `test_validation.py` | Invalid email, weak passwords (4 variants), short title/description, invalid status | WTForms validators, server-side whitelist |
 | `test_dashboard.py` | Status display, category filter, invalid filter values, ticket privacy | User and admin dashboards |
 | `test_logging.py` | One line per event, escaped input, safe error details, console fallback, separate test logs | `utils/logging_config.py`, 500 handler |
+| `test_database_setup.py` | New databases, upgrades that keep existing records, refusal of unknown databases, PostgreSQL driver | Migrations, `flask setup-db` |
 | `test_errors.py` | 404 page, 403 page, CSRF rejection (400), admin registration disabled | Error handlers, `CSRFProtect` |
 
 ---
@@ -243,11 +254,7 @@ The app is now running at `http://localhost:8000`.
 | `-e DATABASE_URL=sqlite:////app/instance/support.db` | Stores the database inside the mounted volume |
 | `-v helpdesk-data:/app/instance` | Named volume so the database survives container restarts |
 
-### Initialise the database (first run)
-
-```bash
-docker exec helpdesk flask db upgrade
-```
+The container runs `flask setup-db` before starting Gunicorn. If setup fails, the container stops and the reason appears in `docker logs helpdesk`.
 
 ### View logs
 
@@ -280,7 +287,8 @@ Render can deploy directly from a Dockerfile.
    - `DATABASE_URL` — use a PostgreSQL URL (Render provides managed PostgreSQL on the free tier); see note below
    - `SESSION_COOKIE_SECURE` — `true` (Render serves over HTTPS)
 7. Click **Deploy**.
-8. After deployment, open the Render shell and run `flask db upgrade` to initialise the database.
+
+The container sets up the database before it starts serving requests, so no shell access is needed. See [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md) for the Blueprint method and the free plan's limits.
 
 ### Important production settings
 
@@ -333,7 +341,7 @@ Passwords are **generated randomly at runtime** using Python's `secrets` module.
 ### Run locally (against local SQLite)
 
 ```bash
-# Make sure the app has been started at least once so categories are seeded first.
+# Run `flask setup-db` first, so that the tables and categories exist.
 flask seed-demo-data
 ```
 

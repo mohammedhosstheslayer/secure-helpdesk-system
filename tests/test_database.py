@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from app import create_app
 from models import db as _db, Category, Comment, Ticket, User, enable_sqlite_foreign_keys
 from tests.conftest import TestingConfig
+from utils.db_setup import seed_default_categories
 
 MISSING_ID = 9999
 
@@ -23,6 +24,8 @@ def file_db_app(tmp_path):
 
     application = create_app(FileDatabaseConfig)
     with application.app_context():
+        _db.create_all()
+        seed_default_categories()
         yield application
         _db.session.remove()
         _db.engine.dispose()

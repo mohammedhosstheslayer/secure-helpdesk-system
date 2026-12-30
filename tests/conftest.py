@@ -25,6 +25,7 @@ with patch('dotenv.load_dotenv'):
     from app import create_app
 from config import Config
 from models import db as _db, User, Category, Ticket
+from utils.db_setup import seed_default_categories
 
 
 class TestingConfig(Config):
@@ -81,7 +82,8 @@ def app():
     application = create_app(TestingConfig)
     application.test_client_class = SessionClient
     with application.app_context():
-        # create_app() already called db.create_all() and seeded default categories.
+        _db.create_all()
+        seed_default_categories()
         yield application
         _db.drop_all()
 

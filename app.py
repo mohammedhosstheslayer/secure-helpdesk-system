@@ -8,44 +8,8 @@ from models import User, Category, Ticket, Comment, db
 from flask_migrate import Migrate
 from flask_wtf import CSRFProtect
 from config import Config
+from utils.db_setup import setup_database
 from utils.logging_config import configure_logging
-
-
-DEFAULT_CATEGORIES = ['Software', 'Hardware', 'Network', 'Account', 'Other']
-
-
-def _ensure_password_column_width():
-    """On PostgreSQL, widen User.password to TEXT if it's still VARCHAR(128).
-
-    db.create_all() never alters existing columns, so a database that was
-    created before this fix still has VARCHAR(128). This function inspects the
-    live column and issues ALTER TABLE if needed. Safe to call on every startup:
-    if the column is already TEXT the function returns immediately.
-    SQLite does not enforce VARCHAR length, so nothing is done there.
-    """
-    from sqlalchemy import inspect, text
-    if db.engine.dialect.name != 'postgresql':
-        return
-    inspector = inspect(db.engine)
-    if 'user' not in inspector.get_table_names():
-        return
-    cols = {c['name']: c for c in inspector.get_columns('user')}
-    col_type = cols.get('password', {}).get('type')
-    if col_type is None:
-        return
-    # TEXT has no length attribute value; VARCHAR(128) has length=128.
-    if getattr(col_type, 'length', None) is not None:
-        with db.engine.connect() as conn:
-            conn.execute(text('ALTER TABLE "user" ALTER COLUMN password TYPE TEXT'))
-            conn.commit()
-
-
-def _seed_default_categories():
-    """Insert any missing default categories. Safe to call repeatedly."""
-    for name in DEFAULT_CATEGORIES:
-        if not Category.query.filter_by(name=name).first():
-            db.session.add(Category(name=name))
-    db.session.commit()
 
 
 def create_app(config_class=Config):
@@ -129,6 +93,17 @@ def create_app(config_class=Config):
         )
         return render_template('errors/500.html'), 500
 
+    @app.cli.command('setup-db')
+    @click.option('--backed-up', is_flag=True,
+                  help='Confirm that an existing database has been backed up.')
+    def setup_db(backed_up):
+        """Create or upgrade the database and add the default categories.
+
+        Run this before starting the app. It is safe to run again.
+        """
+        setup_database(backed_up)
+        click.echo('Database is ready.')
+
     @app.cli.command('seed-demo-data')
     def seed_demo_data():
         """Create clearly labelled demo accounts, tickets, and comments.
@@ -154,7 +129,7 @@ def create_app(config_class=Config):
 
         cats = {c.name: c for c in Category.query.all()}
         if not cats:
-            click.echo('No categories found. Start the app once first so categories are seeded.')
+            click.echo('No categories found. Run `flask setup-db` first.')
             return
 
         hw  = cats.get('Hardware') or next(iter(cats.values()))
@@ -258,16 +233,6 @@ def create_app(config_class=Config):
                 click.echo(f'  {username:<12} [{role:<5}] : {pwd}')
             click.echo('')
             click.echo('WARNING: Delete or change these accounts before real use.')
-
-    # Create missing tables and seed defaults on every startup.
-    # db.create_all() is a no-op for tables that already exist, so it is safe
-    # to run alongside Flask-Migrate — migrations remain the source of truth
-    # for schema changes, but this ensures the schema exists even when
-    # flask db upgrade has not been run (e.g. Render free tier, fresh clone).
-    with app.app_context():
-        db.create_all()
-        _ensure_password_column_width()
-        _seed_default_categories()
 
     return app
 

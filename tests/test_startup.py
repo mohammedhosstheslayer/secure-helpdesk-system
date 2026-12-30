@@ -1,11 +1,11 @@
 """Startup initialisation tests: schema creation, category seeding, and demo data."""
 from unittest.mock import Mock
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 import app as app_module
 from models import Category, User, Ticket, Comment, db
-from app import DEFAULT_CATEGORIES, _seed_default_categories
+from utils.db_setup import DEFAULT_CATEGORIES, seed_default_categories
 
 
 def test_app_created_on_import_uses_only_test_settings():
@@ -18,20 +18,21 @@ def test_app_created_on_import_uses_only_test_settings():
         # SQLite reports an empty file name for a database held in memory.
         databases = db.session.execute(text('PRAGMA database_list')).all()
         assert [d.file for d in databases if d.name == 'main'] == ['']
-        assert Category.query.count() == len(DEFAULT_CATEGORIES)
+        # Importing the app must not create any tables either.
+        assert inspect(db.engine).get_table_names() == []
 
 
 def test_default_categories_seeded(app):
-    """All five default categories should exist after create_app()."""
+    """All five default categories should exist after seeding."""
     names = {c.name for c in Category.query.all()}
     for expected in DEFAULT_CATEGORIES:
         assert expected in names
 
 
 def test_seeding_is_idempotent(app):
-    """Calling _seed_default_categories() again must not duplicate rows."""
+    """Calling seed_default_categories() again must not duplicate rows."""
     count_before = Category.query.count()
-    _seed_default_categories()
+    seed_default_categories()
     assert Category.query.count() == count_before
 
 

@@ -4,11 +4,12 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn "app:create_app()"
+    # Set up the database once, before any worker starts. This is not a
+    # preDeployCommand because the free plan does not support one.
+    startCommand: flask setup-db && gunicorn app:app
     healthCheckPath: /
     envVars:
-      # FLASK_APP is required so that `flask db upgrade` (preDeployCommand)
-      # can locate the application factory.
+      # FLASK_APP is required so that `flask setup-db` can locate the application.
       - key: FLASK_APP
         value: app
 

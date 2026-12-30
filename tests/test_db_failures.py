@@ -214,6 +214,7 @@ class CustomOptionsConfig(DefaultOptionsConfig):
 @pytest.mark.parametrize('config', [DefaultOptionsConfig, CustomOptionsConfig])
 def test_sql_parameters_are_hidden(config):
     with create_app(config).app_context():
+        _db.create_all()
         _db.session.add(Ticket(title='private-title', description='private-text',
                                user_id=9999, category_id=9999))
         with pytest.raises(IntegrityError) as caught:

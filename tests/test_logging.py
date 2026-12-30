@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from app import create_app
 from models import Ticket, db
 from tests.conftest import TestingConfig
+from utils.db_setup import seed_default_categories
 from utils.logging_config import (CONSOLE_HANDLER, FILE_HANDLER, SafeFormatter,
                                   configure_logging)
 
@@ -73,6 +74,8 @@ def app(tmp_path, restore_logging):
     """Replaces the shared app fixture with one that logs to this test's folder."""
     application = create_app(_config(tmp_path))
     with application.app_context():
+        db.create_all()
+        seed_default_categories()
         yield application
         db.drop_all()
 

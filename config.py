@@ -1,10 +1,23 @@
 import os
 
 
+def database_url(url):
+    """Select the installed PostgreSQL driver, psycopg2, unless the URL names one.
+
+    SQLAlchemy 2.1 would otherwise look for psycopg, and it rejects the older
+    postgres:// form that some hosts supply.
+    """
+    scheme, separator, rest = url.partition('://')
+    if scheme in ('postgres', 'postgresql'):
+        scheme = 'postgresql+psycopg2'
+    return scheme + separator + rest
+
+
 class Config:
     # Set these in .env locally (see .env.example); never rely on the defaults in production.
     SECRET_KEY = os.environ.get('SECRET_KEY', 'change-me-before-deploying')
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', 'sqlite:///support.db')
+    SQLALCHEMY_DATABASE_URI = database_url(
+        os.environ.get('DATABASE_URL', 'sqlite:///support.db'))
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # Folder for helpdesk.log. Events always go to the console as well.
