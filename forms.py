@@ -3,6 +3,9 @@ from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, TextAreaField, SelectChoice, SelectField
 from wtforms.validators import DataRequired, Email, Length, ValidationError
 
+TITLE_MIN, TITLE_MAX = 3, 100
+DESCRIPTION_MIN = 10
+
 VALID_STATUSES = [SelectChoice('Open'), SelectChoice('In Progress'), SelectChoice('Closed')]
 VALID_STATUS_VALUES = frozenset(c.value for c in VALID_STATUSES)
 
@@ -71,10 +74,11 @@ class UserRegisterForm(FlaskForm):
 
 class TicketForm(FlaskForm):
     title       = StringField('Title', filters=[strip_whitespace],
-                              validators=[DataRequired(), Length(min=3, max=100)])
+                              validators=[DataRequired(), Length(min=TITLE_MIN, max=TITLE_MAX)])
     description = TextAreaField('Description', filters=[strip_whitespace], validators=[
                       DataRequired(),
-                      Length(min=10, message='Description must be at least 10 characters.')
+                      Length(min=DESCRIPTION_MIN,
+                             message=f'Description must be at least {DESCRIPTION_MIN} characters.')
                   ])
     status      = SelectField('Status', choices=VALID_STATUSES, default='Open')
     # Choices populated dynamically in the route before validation.

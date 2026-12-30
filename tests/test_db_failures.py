@@ -92,12 +92,28 @@ def test_ticket_operation_failure_is_rolled_back(
     with failing_commit():
         response = role_client.post(url, data=data, follow_redirects=True)
     logged = _assert_handled(response, before, caplog)
-    assert INTERNAL_DETAIL in str(logged.exc_info[1])
+    assert 'type=OperationalError/Exception' in logged.getMessage()
+    assert f'{role}=' in logged.getMessage()
+    assert INTERNAL_DETAIL not in caplog.text
 
     # The same request then succeeds, so the failure left the session usable.
     response = role_client.post(url, data=data, follow_redirects=True)
     assert b'successfully' in response.data
     assert _snapshot() != before
+
+
+@pytest.mark.parametrize('operation', ['create', 'update', 'delete', 'add_comment'])
+def test_ticket_text_quoted_by_the_database_driver_is_not_logged(
+        role_client, role, commented_ticket_id, category_id, caplog, operation):
+    url, data = _request(role, operation, commented_ticket_id, category_id)
+    error = IntegrityError('INSERT', {}, Exception(
+        'Failing row contains (New Ticket, Changed Title, Test Ticket, New comment).'))
+    caplog.clear()
+    with failing_commit(error):
+        role_client.post(url, data=data)
+    assert '[DB]' in caplog.text
+    for text in ('Failing row', 'New Ticket', 'Changed Title', 'Test Ticket', 'New comment'):
+        assert text not in caplog.text
 
 
 def test_failed_creation_keeps_the_submitted_text(role_client, role, category_id):
