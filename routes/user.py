@@ -2,7 +2,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from flask_login import current_user, login_required
 from wtforms import SelectChoice
 from models import Category, Ticket
-from forms import CommentForm, TicketForm
+from forms import CommentForm, TicketForm, find_category
 from services import tickets as ticket_service
 from services.tickets import TicketError
 from utils.security import user_required
@@ -29,16 +29,19 @@ def user_dashboard():
             flash(str(error), 'danger')
             return _back_to_dashboard()
 
-    category_id = request.args.get('category', type=int)
+    submitted_category = request.args.get('category', '').strip()
+    selected_category = find_category(submitted_category, categories)
     tickets = Ticket.query.filter_by(user_id=current_user.id)
-    if category_id:
-        tickets = tickets.filter_by(category_id=category_id)
+    if selected_category:
+        tickets = tickets.filter_by(category_id=selected_category.id)
+    elif submitted_category:
+        flash('That category was not found. Showing all your tickets.', 'warning')
 
     return render_template(
         'user_dashboard.html',
         tickets=tickets.all(),
         categories=categories,
-        selected_category=category_id,
+        selected_category=selected_category,
         comment_form=CommentForm()
     )
 

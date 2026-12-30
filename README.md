@@ -8,7 +8,8 @@ A web-based support ticket management system built with Flask. Users can create 
 
 - **Role-based accounts** — separate Admin and User roles with distinct dashboards
 - **Ticket management** — create, update, delete, and comment on tickets
-- **Category filtering** — filter tickets by category on both dashboards
+- **Category filtering** — users can filter their own tickets by category
+- **Status at a glance** — users can see, but not change, the status of each ticket
 - **Status workflow** — Open → In Progress → Closed (admin-controlled)
 - **CSRF protection** — every form is protected by Flask-WTF globally
 - **Input validation** — server-side validation on all forms with inline error messages
@@ -188,6 +189,7 @@ Test logs go to a temporary folder that is deleted afterwards, not to `logs/`.
 | `test_access.py` | Unauthenticated redirects, role blocks (403), cross-user ticket attacks | `@admin_required`, `@user_required`, ownership checks |
 | `test_tickets.py` | Create, update, delete, comment for both roles; status-change ignored for users | CRUD routes, DB writes |
 | `test_validation.py` | Invalid email, weak passwords (4 variants), short title/description, invalid status | WTForms validators, server-side whitelist |
+| `test_dashboard.py` | Status display, category filter, invalid filter values, ticket privacy | User and admin dashboards |
 | `test_logging.py` | One line per event, escaped input, safe error details, console fallback, separate test logs | `utils/logging_config.py`, 500 handler |
 | `test_errors.py` | 404 page, 403 page, CSRF rejection (400), admin registration disabled | Error handlers, `CSRFProtect` |
 
