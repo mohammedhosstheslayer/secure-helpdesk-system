@@ -25,7 +25,7 @@ The Secure Helpdesk System was developed for this university project to demonstr
 
 The project responds to two related needs:
 
-- **Employees** need one structured place to report an IT problem and see what is happening to it. A request sent as an informal message may lack important details, and its progress is hard to follow.
+- **Employees** need one structured place to report an IT problem and see what is happening to it. Without a consistent ticket record, important details, ownership and progress can be difficult to track.
 - **Administrators** need to see every request in one place, record its progress and reply consistently.
 
 The system therefore gives each request an owner, a category, a status and a history of remarks. Employees can work only with their own requests, while administrators can manage all of them.

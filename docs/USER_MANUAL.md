@@ -10,8 +10,7 @@
 4. [Administrator guide](#4-administrator-guide)
 5. [Example workflow](#5-example-workflow)
 6. [Validation, messages and common problems](#6-validation-messages-and-common-problems)
-7. [Screenshots](#7-screenshots)
-8. [Limitations and further information](#8-limitations-and-further-information)
+7. [Limitations and further information](#7-limitations-and-further-information)
 
 ---
 
@@ -287,42 +286,7 @@ Your browser may show its own message for an empty or invalid field before the f
 
 ---
 
-## 7. Screenshots
-
-**No screenshots have been added yet.** The spaces below are for genuine screenshots of the live application, using made-up data. The dashboards use the Mulberry theme; the home, login and registration pages use the standard blue and green buttons.
-
-**Screenshot 1: Home page**
-> *To be added.* Show the website address and the **Login** and **Register** buttons.
-
-**Screenshot 2: User registration error**
-> *To be added.* Show the message for a password that does not meet the rules.
-
-**Screenshot 3: Create a ticket**
-> *To be added.* Show the title, description and category before the ticket is created.
-
-**Screenshot 4: User Dashboard**
-> *To be added.* Show the status label, category filter, editable fields and remarks.
-
-**Screenshot 5: Filtered tickets**
-> *To be added.* Show the User Dashboard with one category selected.
-
-**Screenshot 6: Admin Dashboard**
-> *To be added.* Show tickets from more than one user, with the status control and remarks.
-
-**Screenshot 7: Status and remark seen by the User**
-> *To be added.* Show **In Progress** and the administrator's remark from [section 5](#5-example-workflow).
-
-**Screenshot 8: Delete confirmation**
-> *To be added.* Show the **Confirm Delete** window.
-
-**Screenshot 9: Access denied**
-> *To be added.* Show the 403 page when a User opens the Admin Dashboard address.
-
-Screenshots must not show passwords, the Admin registration code or private hosting settings.
-
----
-
-## 8. Limitations and further information
+## 7. Limitations and further information
 
 - **Accounts:** there is no password reset, and no screen for changing or deleting an account. Keep your demonstration password safe.
 - **Notifications:** the system does not send emails. Check the dashboard for updates.
