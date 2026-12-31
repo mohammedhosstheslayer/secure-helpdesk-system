@@ -1,37 +1,49 @@
-/* Fuchsia theme for the user and admin dashboards. Load after Bootstrap.
-   Text on fuchsia is dark because white on #ff00ff is too faint to read. */
+/* Mulberry theme for the user and admin dashboards. Load after Bootstrap. */
 
 :root {
-  --bs-primary: #ff00ff;
-  --bs-primary-rgb: 255, 0, 255;
+  --bs-primary: #770737;
+  --bs-primary-rgb: 119, 7, 55;
 }
 
 /* Bootstrap marks these badge colours as !important, so this must too. */
 .text-bg-primary {
-  color: #000 !important;
-  background-color: #ff00ff !important;
+  color: #fff !important;
+  background-color: #770737 !important;
 }
 
 .btn-primary {
-  --bs-btn-color: #000;
-  --bs-btn-bg: #ff00ff;
-  --bs-btn-border-color: #ff00ff;
-  --bs-btn-hover-color: #000;
-  --bs-btn-hover-bg: #ff66ff;
-  --bs-btn-hover-border-color: #000;
-  --bs-btn-active-color: #000;
-  --bs-btn-active-bg: #e600e6;
-  --bs-btn-active-border-color: #000;
-  --bs-btn-focus-box-shadow: 0 0 0 2px #fff, 0 0 0 5px #000;
+  --bs-btn-color: #fff;
+  --bs-btn-bg: #770737;
+  --bs-btn-border-color: #770737;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: #a3164f;
+  --bs-btn-hover-border-color: #a3164f;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: #4a0422;
+  --bs-btn-active-border-color: #4a0422;
+  --bs-btn-focus-box-shadow: 0 0 0 2px #fff, 0 0 0 5px #770737;
+}
+
+/* The Logout button, on the mulberry top bar. */
+.navbar .btn-outline-light {
+  --bs-btn-color: #fff;
+  --bs-btn-border-color: #fff;
+  --bs-btn-hover-color: #770737;
+  --bs-btn-hover-bg: #fff;
+  --bs-btn-hover-border-color: #fff;
+  --bs-btn-active-color: #4a0422;
+  --bs-btn-active-bg: #f3d9e4;
+  --bs-btn-active-border-color: #f3d9e4;
+  --bs-btn-focus-box-shadow: 0 0 0 2px #770737, 0 0 0 5px #fff;
 }
 
 /* Fields and close buttons have a blue focus ring by default. */
 .form-control:focus,
 .form-select:focus {
-  border-color: #ff00ff;
-  box-shadow: 0 0 0 0.25rem rgba(255, 0, 255, 0.25);
+  border-color: #770737;
+  box-shadow: 0 0 0 0.25rem rgba(119, 7, 55, 0.25);
 }
 
 .btn-close {
-  --bs-btn-close-focus-shadow: 0 0 0 0.25rem rgba(255, 0, 255, 0.5);
+  --bs-btn-close-focus-shadow: 0 0 0 0.25rem rgba(119, 7, 55, 0.5);
 }
