@@ -2,6 +2,11 @@
 
 A web-based support ticket management system built with Flask. Users can create and track support tickets; admins can triage, update, and close them.
 
+- **Live application:** <https://helpdesk-ticket-system-kncm.onrender.com/>
+- **Source code:** <https://github.com/mohammedhosstheslayer/secure-helpdesk-system>
+
+The live app uses free hosting, so the first visit after a quiet period can take about a minute to load.
+
 ---
 
 ## Features
@@ -10,15 +15,29 @@ A web-based support ticket management system built with Flask. Users can create 
 - **Ticket management** — create, update, delete, and comment on tickets
 - **Category filtering** — users can filter their own tickets by category
 - **Status at a glance** — users can see, but not change, the status of each ticket
-- **Status workflow** — Open → In Progress → Closed (admin-controlled)
+- **Ticket statuses** — Open, In Progress or Closed. New user tickets start as Open; only admins can change the status, and they can choose any of the three at any time
 - **CSRF protection** — every form is protected by Flask-WTF globally
 - **Input validation** — server-side validation on all forms with inline error messages
 - **Structured logging** — console and rotating file logs with security-event tagging; control characters are escaped and exception messages are left out
 - **Custom error pages** — Bootstrap-styled 400 / 403 / 404 / 500 pages
-- **Modular structure** — Flask Blueprints for auth, admin, user, and main routes
-- **Automated tests** — 40 pytest tests covering auth, access control, CRUD, validation, and security
+- **Modular structure** — Flask Blueprints for auth, admin, user, and main routes, with ticket operations in a shared service
+- **Automated tests** — 352 pytest tests covering auth, access control, CRUD, validation, logging, database setup, and security
 - **CI pipeline** — GitHub Actions runs the full test suite on every push and PR
 - **Docker support** — production container using Gunicorn
+
+---
+
+## Using the App
+
+**Ordinary users:** choose **Register → User** and create an account, then sign in through **Login → User**. From the dashboard you can create tickets, filter them by category, edit or delete your own tickets, add remarks and see each ticket's status.
+
+**Administrators:** sign in through **Login → Admin**. The admin dashboard shows every ticket and lets you change its details or status, add remarks and delete it. An admin account cannot sign in through the user login page, or the other way round.
+
+**Creating an admin account:** **Register → Admin** asks for the private code set in `ADMIN_REGISTRATION_CODE`. If no code is set, admin registration is disabled. When running the app locally, choose your own code in `.env`.
+
+**Assessment access:** login details for a demonstration administrator can be provided privately through the university submission if required. They are not published here.
+
+A step-by-step user manual will be added at `docs/USER_MANUAL.md`.
 
 ---
 
@@ -27,7 +46,7 @@ A web-based support ticket management system built with Flask. Users can create 
 | OWASP Category | Implementation |
 |---|---|
 | A01 Broken Access Control | `@admin_required` / `@user_required` decorators on every protected route; ownership check before any cross-user ticket operation |
-| A02 Cryptographic Failures | Passwords hashed with Werkzeug's `generate_password_hash` (PBKDF2-HMAC-SHA256); never stored or logged in plain text |
+| A02 Cryptographic Failures | Passwords hashed with Werkzeug's `generate_password_hash` (scrypt, with a random salt for each password); never stored or logged in plain text |
 | A05 Security Misconfiguration | All config loaded from environment variables via `config.py`; `debug=False` in production; `SESSION_COOKIE_HTTPONLY=True`, `SESSION_COOKIE_SAMESITE=Lax`; HTTPS-only session cookies configurable via `SESSION_COOKIE_SECURE` |
 | A07 Identification and Authentication Failures | Minimum 8-character password with uppercase, lowercase, digit, and special character enforced by a WTForms validator; admin registration gated behind `ADMIN_REGISTRATION_CODE`; failed login attempts logged with IP |
 | CSRF | `CSRFProtect(app)` applied globally — every POST without a valid token returns 400 |
@@ -37,32 +56,35 @@ A web-based support ticket management system built with Flask. Users can create 
 ## Project Structure
 
 ```
-ticket-main/
-├── app.py                  # Application factory (create_app)
+secure-helpdesk-system/
+├── app.py                  # Application factory (create_app) and flask commands
 ├── config.py               # Config loaded from environment variables
 ├── models.py               # SQLAlchemy models (User, Ticket, Comment, Category)
 ├── forms.py                # WTForms form classes and validators
+├── init_categories.py      # Older category script, replaced by flask setup-db
 ├── routes/
 │   ├── main.py             # Home, choose_role, dashboard redirect
 │   ├── auth.py             # Login, register, logout (admin + user)
 │   ├── admin.py            # Admin dashboard and ticket management
 │   └── user.py             # User dashboard and ticket management
+├── services/
+│   └── tickets.py          # Ticket operations shared by the user and admin routes
 ├── utils/
 │   ├── db_setup.py         # Database creation and upgrades (flask setup-db)
 │   ├── logging_config.py   # Rotating file + console logging setup
 │   └── security.py         # @admin_required / @user_required decorators
 ├── templates/              # Jinja2 HTML templates (Bootstrap 5)
-├── tests/
-│   ├── conftest.py         # Pytest fixtures and TestingConfig
-│   ├── test_auth.py        # Authentication tests
-│   ├── test_access.py      # Access-control tests
-│   ├── test_tickets.py     # CRUD tests
-│   ├── test_validation.py  # Input validation tests
-│   └── test_errors.py      # Error handler and security-boundary tests
+├── static/css/
+│   └── dashboard.css       # Dashboard colours
+├── tests/                  # Pytest suite; conftest.py holds the fixtures and TestingConfig
 ├── migrations/             # Flask-Migrate (Alembic) migration scripts
+├── docs/                   # Assessment documents
 ├── logs/                   # Runtime log files (git-ignored, directory tracked)
 ├── .github/workflows/
 │   └── tests.yml           # GitHub Actions CI
+├── render.yaml             # Render Blueprint used for the live deployment
+├── RENDER_DEPLOYMENT.md    # Render and Neon deployment guide
+├── SECURITY_EVIDENCE.md    # Security controls and how to demonstrate them
 ├── Dockerfile
 ├── .dockerignore
 ├── requirements.txt
@@ -74,7 +96,7 @@ ticket-main/
 
 ## Prerequisites
 
-- Python 3.10 or later
+- Python 3.10 or later (tested with Python 3.12)
 - pip
 - Git
 
@@ -85,16 +107,16 @@ ticket-main/
 ### 1. Clone the repository
 
 ```bash
-git clone <your-repo-url>
-cd ticket-main
+git clone https://github.com/mohammedhosstheslayer/secure-helpdesk-system.git
+cd secure-helpdesk-system
 ```
 
 ### 2. Create and activate a virtual environment
 
 ```bash
-# Windows
+# Windows (PowerShell)
 python -m venv venv
-venv\Scripts\activate
+.\venv\Scripts\Activate.ps1
 
 # macOS / Linux
 python3 -m venv venv
@@ -110,6 +132,10 @@ pip install -r requirements.txt
 ### 4. Create your environment file
 
 ```bash
+# Windows
+copy .env.example .env
+
+# macOS / Linux
 cp .env.example .env
 ```
 
@@ -176,8 +202,8 @@ Every event is written on one line to the console and to `helpdesk.log` in `LOG_
 Tests use temporary SQLite databases and made-up credentials, set before the app is imported. They do not read your `.env` file or open the database it points to.
 
 ```bash
-# Run all 40 tests
-pytest
+# Run all 352 tests
+python -m pytest
 
 # Verbose output (shows each test name)
 pytest -v
@@ -189,7 +215,7 @@ pytest --cov=. --cov-report=term-missing
 pytest tests/test_auth.py -v
 ```
 
-Test logs go to a temporary folder that is deleted afterwards, not to `logs/`.
+All 352 tests passed when last run locally, on Windows with Python 3.12. Test logs go to a temporary folder that is deleted afterwards, not to `logs/`.
 
 ### What is tested
 
@@ -204,6 +230,11 @@ Test logs go to a temporary folder that is deleted afterwards, not to `logs/`.
 | `test_database_setup.py` | New databases, upgrades that keep existing records, refusal of unknown databases, PostgreSQL driver | Migrations, `flask setup-db` |
 | `test_deployment_config.py` | Free Render service, external database, setup before Gunicorn, no committed database passwords | `render.yaml`, deployment guides |
 | `test_errors.py` | 404 page, 403 page, CSRF rejection (400), admin registration disabled | Error handlers, `CSRFProtect` |
+| `test_security_headers.py` | Security headers on normal and error pages | `set_security_headers` in `app.py` |
+| `test_ticket_service.py` | Rejected updates leave the ticket unchanged, new ticket defaults | `services/tickets.py` |
+| `test_database.py` | Storage and retrieval, foreign keys, deletion of a ticket's comments, dropped connections | Models, database settings |
+| `test_db_failures.py` | Failed saves are rolled back, with no private values in the logs | Ticket and registration error handling |
+| `test_startup.py` | Test isolation, default categories, demo data | App startup, `flask seed-demo-data` |
 
 ---
 
@@ -219,9 +250,9 @@ The workflow at `.github/workflows/tests.yml` runs automatically on every push a
 4. Runs `pytest --cov=. --cov-report=term-missing --cov-report=xml`
 5. Uploads `coverage.xml` as a downloadable artifact (retained for 7 days)
 
-**Environment variables in CI** are safe dummy values. `TestingConfig` (in `tests/conftest.py`) overrides all of them for the actual test run, so no real secrets are needed.
+**Environment variables in CI** are safe dummy values. `tests/conftest.py` replaces the secret key, admin code and database address with test values, so no real secrets are needed.
 
-**Viewing results:** Go to your GitHub repository → **Actions** tab → click the latest run → expand "Run pytest with coverage" to see all 40 test results and the coverage table.
+**Viewing results:** Go to your GitHub repository → **Actions** tab → click the latest run → expand "Run pytest with coverage" to see the test results and the coverage table.
 
 ---
 
@@ -273,23 +304,25 @@ docker stop helpdesk && docker rm helpdesk
 
 ## Deployment
 
-### Render (recommended for quick deployment)
+The live app is at <https://helpdesk-ticket-system-kncm.onrender.com/>. It has two parts:
 
-Render can deploy directly from a Dockerfile.
+| Part | Service | Region |
+|---|---|---|
+| Flask app, run by Gunicorn | [Render](https://render.com) Free web service | Frankfurt |
+| PostgreSQL database | [Neon](https://neon.com) Free, outside Render | London |
 
-1. Push this repository to GitHub.
-2. Go to [render.com](https://render.com) → **New** → **Web Service**.
-3. Connect your GitHub repository.
-4. Set **Environment** to `Docker`, **Region** to **Frankfurt** and **Instance Type** to **Free**.
-5. Set **Port** to `8000`.
-6. Under **Environment Variables**, add:
-   - `SECRET_KEY` — generate with `python -c "import secrets; print(secrets.token_hex(32))"`
-   - `ADMIN_REGISTRATION_CODE` — a secret string you choose
-   - `DATABASE_URL` — the direct connection string of the external [Neon](https://neon.com) PostgreSQL database in London, including `sslmode=require`. Enter it only in Render, never in a file
-   - `SESSION_COOKIE_SECURE` — `true` (Render serves over HTTPS)
-7. Click **Deploy**.
+Render's own files are temporary, so all records are kept in Neon. They remain when the web service restarts.
 
-The container sets up the database before it starts serving requests, so no shell access is needed. See [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md) for the recommended Blueprint method, how to copy the direct Neon connection string, backups and the free plans' limits.
+### Render Blueprint
+
+[`render.yaml`](render.yaml) defines the web service. It uses Render's Python runtime, not the Dockerfile:
+
+- **Build:** `pip install -r requirements.txt`
+- **Start:** `flask setup-db && gunicorn app:app`, so the database is ready before the app accepts requests
+- **Entered privately in Render:** `DATABASE_URL` and `ADMIN_REGISTRATION_CODE`
+- **Generated by Render:** `SECRET_KEY`
+
+See [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md) for the full steps, backups and the free plans' limits.
 
 ### Important production settings
 
@@ -309,13 +342,7 @@ This app defaults to SQLite, which is fine for local development and single-inst
 DATABASE_URL=postgresql://user:password@host:5432/dbname?sslmode=require
 ```
 
-Install the driver:
-
-```bash
-pip install psycopg2-binary
-```
-
-No application code changes are needed — SQLAlchemy handles the dialect automatically.
+The PostgreSQL driver is already in `requirements.txt`, and no application code changes are needed.
 
 ---
 

@@ -7,6 +7,8 @@ This guide deploys the Helpdesk Ticket System using two free services:
 | Flask web app | [Render](https://render.com) Free web service, defined in `render.yaml` | Frankfurt (`frankfurt`) |
 | PostgreSQL database | [Neon](https://neon.com) Free plan, created separately | AWS London (`eu-west-2`) |
 
+The live app is at <https://helpdesk-ticket-system-kncm.onrender.com/>.
+
 Render has no London region, so the web service uses Frankfurt, the nearest one available.
 
 The database is kept outside Render because Render's own free databases expire after 30 days. Render-managed PostgreSQL and Supabase are not used.
@@ -191,7 +193,7 @@ Neon Free has no 30-day expiry, but neither service promises permanent availabil
 
 ## Verification checklist
 
-After deployment, test the following in the browser using your Render URL (e.g. `https://helpdesk-ticket-system.onrender.com`):
+After deployment, test the following in the browser at <https://helpdesk-ticket-system-kncm.onrender.com/>, or at your own Render URL if you deploy another copy:
 
 | Test | Expected result |
 |---|---|
@@ -202,7 +204,7 @@ After deployment, test the following in the browser using your Render URL (e.g. 
 | Navigate to `/this-does-not-exist` | 404 Page Not Found page |
 | Register an Admin account | Requires `ADMIN_REGISTRATION_CODE` to succeed |
 | Log in as Admin | Admin Dashboard shown with all tickets visible |
-| Check response headers via `curl -I https://your-url.onrender.com/` | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy` all present |
+| Check response headers via `curl -I https://helpdesk-ticket-system-kncm.onrender.com/` | `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy` all present |
 | Check Render logs | `[AUTH]`, `[TICKET]` events visible in the Render log stream |
 | Create a ticket and a comment, then use **Manual Deploy** to restart the service and log in again | The account, ticket, status and comment are still there |
 | Leave the app idle for 20 minutes, then open it | It loads after a delay of about a minute, without an error page |
