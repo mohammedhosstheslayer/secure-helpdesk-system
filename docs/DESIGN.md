@@ -250,7 +250,7 @@ That commit moved the shared work into `services/tickets.py`:
 | Measure | Before | After refactoring | Current code |
 |---|---|---|---|
 | Lines in the two route files | 426 | 245 | 254 |
-| Lines in the shared service | 0 | 109 | 109 |
+| Lines in the shared service | 0 | 109 | 112 |
 | Ticket save-and-undo blocks | 8 | 1 (`_transaction`) | 1 |
 | Length of `user_dashboard` | 159 lines | Not listed | 31 lines |
 | Length of `admin_dashboard` | 161 lines | Not listed | 42 lines |
@@ -290,7 +290,7 @@ All of these rules are checked on the server. Browser limits, such as `maxlength
 | Status | Must be one of the three allowed values; only admins can set it |
 | Remark | 1 to 1,000 characters |
 
-Validation happens in two places. WTForms classes check registration, new tickets and remarks. `update_ticket` checks ticket edits, because the dashboards can submit only some of the fields. Both use the same limits and status list from [`forms.py`](../forms.py).
+Validation happens in two places. WTForms classes check registration, new tickets and remarks. `update_ticket` checks ticket edits, because the dashboards can submit only some of the fields. A field that is not submitted stays the same, but a blank title or description is rejected without changing the stored ticket. Both use the same limits and status list from [`forms.py`](../forms.py).
 
 [`tests/test_validation.py`](../tests/test_validation.py) covers invalid values, limits, missing records and forged fields.
 
@@ -395,17 +395,17 @@ The command is safe to repeat, but two copies should not run at the same time. A
 
 ## 9. Testing and quality assurance
 
-The most recent recorded local run was **352 tests passed**, using Python 3.12 on Windows. The command is `python -m pytest`.
+The most recent recorded local run was **368 tests passed**, using Python 3.12 on Windows. The command is `python -m pytest`.
 
 | Area | Test files | Tests |
 |---|---|---|
-| Validation | `test_validation.py` | 104 |
+| Validation | `test_validation.py` | 118 |
 | Login and access control | `test_auth.py`, `test_access.py` | 59 |
-| Tickets and dashboards | `test_tickets.py`, `test_ticket_service.py`, `test_dashboard.py` | 53 |
+| Tickets and dashboards | `test_tickets.py`, `test_ticket_service.py`, `test_dashboard.py` | 55 |
 | Database and migrations | `test_database.py`, `test_database_setup.py` | 56 |
 | Failures, errors and logging | `test_db_failures.py`, `test_errors.py`, `test_logging.py` | 56 |
 | Startup, deployment files and headers | `test_startup.py`, `test_deployment_config.py`, `test_security_headers.py` | 24 |
-| **Total** | | **352** |
+| **Total** | | **368** |
 
 These totals count each set of test values separately.
 

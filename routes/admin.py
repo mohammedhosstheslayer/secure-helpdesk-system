@@ -2,7 +2,7 @@ from flask import Blueprint, current_app, flash, redirect, render_template, requ
 from flask_login import current_user, login_required
 from wtforms import SelectChoice
 from models import Category, Ticket, User
-from forms import CommentForm, TicketForm, find_category
+from forms import CommentForm, TicketForm, find_category, strip_whitespace
 from services import tickets as ticket_service
 from services.tickets import TicketError
 from utils.security import admin_required
@@ -65,8 +65,8 @@ def _update_ticket(categories):
     ticket = Ticket.query.get_or_404(request.form.get('ticket_id', type=int))
     updated = ticket_service.update_ticket(
         current_user, ticket, categories,
-        title=(request.form.get('title') or '').strip(),
-        description=(request.form.get('description') or '').strip(),
+        title=strip_whitespace(request.form.get('title')),
+        description=strip_whitespace(request.form.get('description')),
         category_id=request.form.get('category_id'),
         status=(request.form.get('status') or '').strip(),
     )

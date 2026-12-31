@@ -297,7 +297,7 @@ user = User.query.filter_by(username=form.username.data, role='User').first()
 | 3 | The "Invalid registration code." flash after submitting the admin form with a wrong code |
 | 4 | The `logs/helpdesk.log` line showing `[AUTH] Admin registration with invalid code: attempted_user=...` |
 | 5 | The "Invalid admin credentials." flash when using a User account on the admin login page |
-| 6 | Automated test output: `pytest tests/test_validation.py -v` (all 104 validation tests PASSED) |
+| 6 | Automated test output: `pytest tests/test_validation.py -v` (all 118 validation tests PASSED) |
 
 ---
 
@@ -353,7 +353,9 @@ All 7 header tests pass.
 | `test_errors.py` | 4 | CSRF (400), A01 (403) |
 | `test_security_headers.py` | 7 | A05 Security Misconfiguration (headers) |
 | `test_tickets.py` | 18 | A01 (ownership checks, status control) |
-| `test_validation.py` | 104 | A07 (password policy), A03 (input validation) |
-| **Total for these files** | **192** | |
+| `test_validation.py` | 118 | A07 (password policy), A03 (input validation) |
+| **Total for these files** | **206** | |
 
-The full suite contains 352 tests. The others cover the dashboards, logging, database and deployment settings. These are automated results from a local test database, not checks of the live site.
+The validation tests include blank ticket titles and descriptions submitted by either role. The server rejects them and leaves the stored ticket unchanged, even if the browser checks are bypassed.
+
+The full suite contains 368 tests. The others cover the dashboards, logging, database and deployment settings. These are automated results from a local test database, not checks of the live site.

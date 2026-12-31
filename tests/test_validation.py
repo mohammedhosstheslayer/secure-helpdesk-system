@@ -242,7 +242,7 @@ SHORT_DESCRIPTION = b'Description must be at least 10 characters.'
     ({'title': 'Valid Title', 'description': 'A valid description.', 'category_id': '9999'},
      b'Please select a valid category.'),
     ({}, b'No fields were provided to update.'),
-    ({'title': '   ', 'description': '   '}, b'No fields were provided to update.'),
+    ({'title': '   ', 'description': '   '}, SHORT_TITLE),
 ])
 def test_rejected_update_changes_nothing(role_client, role, ticket_id, fields, message):
     before = _ticket_fields(ticket_id)
@@ -259,6 +259,42 @@ def test_update_accepts_boundary_lengths(role_client, role, ticket_id, fields):
     assert b'Ticket updated successfully' in response.data
     ticket = _db.session.get(Ticket, ticket_id)
     assert {name: getattr(ticket, name) for name in fields} == fields
+
+
+@pytest.mark.parametrize('blank', ['', '   ', '\t\r\n'])
+@pytest.mark.parametrize('field, message', [
+    ('title', SHORT_TITLE), ('description', SHORT_DESCRIPTION)])
+def test_blank_text_is_rejected_with_otherwise_valid_changes(
+        role_client, role, ticket_id, category_id, field, message, blank):
+    before = _ticket_fields(ticket_id)
+    fields = {'title': 'Valid Title', 'description': 'A valid description.',
+              'category_id': category_id + 1, 'status': 'Closed', field: blank}
+    response = _submit(role_client, role, action='update', ticket_id=ticket_id, **fields)
+    assert message in response.data
+    assert b'Ticket updated successfully' not in response.data
+    assert _ticket_fields(ticket_id) == before
+
+
+def test_each_admin_form_updates_only_its_own_fields(admin_client, ticket_id, category_id):
+    """The admin dashboard has separate forms, so the other fields are not sent."""
+    names = ('title', 'description', 'status', 'category_id', 'user_id')
+    expected = dict(zip(names, _ticket_fields(ticket_id)))
+    for form in ({'title': 'Changed Title'},
+                 {'status': 'In Progress'},
+                 {'description': 'A changed description.', 'category_id': category_id + 1}):
+        response = _submit(admin_client, 'admin', action='update', ticket_id=ticket_id, **form)
+        assert b'Ticket updated successfully' in response.data
+        expected.update(form)
+        assert dict(zip(names, _ticket_fields(ticket_id))) == expected
+
+
+def test_user_edit_form_saves_valid_changes(user_client, user_id, ticket_id, category_id):
+    response = _submit(user_client, 'user', action='update', ticket_id=ticket_id,
+                       title='  Changed Title  ', description=' A changed description. ',
+                       category_id=category_id + 1)
+    assert b'Ticket updated successfully' in response.data
+    assert _ticket_fields(ticket_id) == (
+        'Changed Title', 'A changed description.', 'Open', category_id + 1, user_id)
 
 
 def test_admin_invalid_status_blocks_other_valid_changes(admin_client, ticket_id):

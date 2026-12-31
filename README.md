@@ -21,7 +21,7 @@ The live app uses free hosting, so the first visit after a quiet period can take
 - **Structured logging** — console and rotating file logs with security-event tagging; control characters are escaped and exception messages are left out
 - **Custom error pages** — Bootstrap-styled 400 / 403 / 404 / 500 pages
 - **Modular structure** — Flask Blueprints for auth, admin, user, and main routes, with ticket operations in a shared service
-- **Automated tests** — 352 pytest tests covering auth, access control, CRUD, validation, logging, database setup, and security
+- **Automated tests** — 368 pytest tests covering auth, access control, CRUD, validation, logging, database setup, and security
 - **CI pipeline** — GitHub Actions runs the full test suite on every push and PR
 - **Docker support** — production container using Gunicorn
 
@@ -37,7 +37,7 @@ The live app uses free hosting, so the first visit after a quiet period can take
 
 **Assessment access:** login details for a demonstration administrator can be provided privately through the university submission if required. They are not published here.
 
-A step-by-step user manual will be added at `docs/USER_MANUAL.md`.
+For step-by-step instructions, see the [user manual](docs/USER_MANUAL.md).
 
 ---
 
@@ -202,7 +202,7 @@ Every event is written on one line to the console and to `helpdesk.log` in `LOG_
 Tests use temporary SQLite databases and made-up credentials, set before the app is imported. They do not read your `.env` file or open the database it points to.
 
 ```bash
-# Run all 352 tests
+# Run all 368 tests
 python -m pytest
 
 # Verbose output (shows each test name)
@@ -215,7 +215,7 @@ pytest --cov=. --cov-report=term-missing
 pytest tests/test_auth.py -v
 ```
 
-All 352 tests passed when last run locally, on Windows with Python 3.12. Test logs go to a temporary folder that is deleted afterwards, not to `logs/`.
+All 368 tests passed when last run locally, on Windows with Python 3.12. Test logs go to a temporary folder that is deleted afterwards, not to `logs/`.
 
 ### What is tested
 
@@ -224,14 +224,14 @@ All 352 tests passed when last run locally, on Windows with Python 3.12. Test lo
 | `test_auth.py` | User/admin registration, login, wrong credentials, wrong role, logout | Auth routes, form validators |
 | `test_access.py` | Unauthenticated redirects, role blocks (403), cross-user ticket attacks | `@admin_required`, `@user_required`, ownership checks |
 | `test_tickets.py` | Create, update, delete, comment for both roles; status-change ignored for users | CRUD routes, DB writes |
-| `test_validation.py` | Invalid email, weak passwords (4 variants), short title/description, invalid status | WTForms validators, server-side whitelist |
+| `test_validation.py` | Invalid email, weak passwords (4 variants), short or blank title/description, invalid status, separate admin edits | WTForms validators, server-side whitelist |
 | `test_dashboard.py` | Status display, category filter, invalid filter values, ticket privacy | User and admin dashboards |
 | `test_logging.py` | One line per event, escaped input, safe error details, console fallback, separate test logs | `utils/logging_config.py`, 500 handler |
 | `test_database_setup.py` | New databases, upgrades that keep existing records, refusal of unknown databases, PostgreSQL driver | Migrations, `flask setup-db` |
 | `test_deployment_config.py` | Free Render service, external database, setup before Gunicorn, no committed database passwords | `render.yaml`, deployment guides |
 | `test_errors.py` | 404 page, 403 page, CSRF rejection (400), admin registration disabled | Error handlers, `CSRFProtect` |
 | `test_security_headers.py` | Security headers on normal and error pages | `set_security_headers` in `app.py` |
-| `test_ticket_service.py` | Rejected updates leave the ticket unchanged, new ticket defaults | `services/tickets.py` |
+| `test_ticket_service.py` | Rejected updates, including blank text, leave the ticket unchanged; new ticket defaults | `services/tickets.py` |
 | `test_database.py` | Storage and retrieval, foreign keys, deletion of a ticket's comments, dropped connections | Models, database settings |
 | `test_db_failures.py` | Failed saves are rolled back, with no private values in the logs | Ticket and registration error handling |
 | `test_startup.py` | Test isolation, default categories, demo data | App startup, `flask seed-demo-data` |

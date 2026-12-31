@@ -33,9 +33,12 @@ def create_ticket(actor, title, description, category_id, status='Open'):
     return ticket
 
 
-def update_ticket(actor, ticket, categories, title='', description='',
+def update_ticket(actor, ticket, categories, title=None, description=None,
                   category_id=None, status=''):
-    """Apply the supplied fields, or none of them. Return False if none were given."""
+    """Apply the supplied fields, or none of them. Return False if none were given.
+
+    A title or description of None was not supplied; a blank one is invalid.
+    """
     changes = {}
     if category_id is not None:
         category = find_category(category_id, categories)
@@ -43,12 +46,12 @@ def update_ticket(actor, ticket, categories, title='', description='',
             _reject(actor, ticket, f'Invalid category: category_id={category_id!r}',
                     'Please select a valid category.')
         changes['category_id'] = category.id
-    if title:
+    if title is not None:
         if not TITLE_MIN <= len(title) <= TITLE_MAX:
             _reject(actor, ticket, f'Invalid title length: len={len(title)}',
                     f'Title must be between {TITLE_MIN} and {TITLE_MAX} characters.')
         changes['title'] = title
-    if description:
+    if description is not None:
         if len(description) < DESCRIPTION_MIN:
             _reject(actor, ticket, f'Description too short: len={len(description)}',
                     f'Description must be at least {DESCRIPTION_MIN} characters.')

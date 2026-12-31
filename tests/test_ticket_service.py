@@ -16,6 +16,8 @@ VALID = {'title': 'Valid Title', 'description': 'A valid description.', 'status'
 @pytest.mark.parametrize('invalid, message', [
     ({'title': 'ab'}, 'Title must be between 3 and 100 characters.'),
     ({'description': 'too short'}, 'Description must be at least 10 characters.'),
+    ({'title': ''}, 'Title must be between 3 and 100 characters.'),
+    ({'description': ''}, 'Description must be at least 10 characters.'),
     ({'status': 'Hacked'}, 'Invalid status value.'),
     ({'category_id': '9999'}, 'Please select a valid category.'),
 ])

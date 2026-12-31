@@ -71,7 +71,8 @@
 
               <div class="mb-3">
                 <input type="text" name="title" class="form-control"
-                       value="{{ ticket.title }}" />
+                       value="{{ ticket.title }}"
+                       required minlength="3" maxlength="100" />
               </div>
               <div class="mb-3">
                 <textarea name="description" class="form-control" rows="3"
